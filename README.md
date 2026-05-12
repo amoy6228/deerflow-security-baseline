@@ -10,7 +10,7 @@ DeerFlow 安全配置基线检查清单，涵盖认证授权、沙箱隔离、�
 
 ## What is DeerFlow? | DeerFlow 是什么？
 
-DeerFlow is an open-source AI super-agent platform ([GitHub](https://github.com/bytedance/DeerFlow)) that orchestrates multiple LLM models and tools through a LangGraph-based agent runtime. Its architecture consists of:
+DeerFlow is an open-source AI super-agent platform ([GitHub](https://github.com/bytedance/deer-flow)) that orchestrates multiple LLM models and tools through a LangGraph-based agent runtime. Its architecture consists of:
 
 - **Gateway API** (FastAPI) — REST API + embedded agent runtime
 - **Frontend** (Next.js) — Web interface
