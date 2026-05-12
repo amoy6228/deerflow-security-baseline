@@ -1,65 +1,119 @@
-# DeerFlow 安全配置基线
+# DeerFlow Security Baseline | DeerFlow 安全配置基线
 
-> 编制单位：网络安全部
-> 适用版本：DeerFlow 2.0 (main 分支)
-> 编制日期：2026-05-12
+> Security configuration baseline checklist for **DeerFlow 2.0** — an AI super-agent system built on LangGraph.
+
+Security baseline checklist covering 21 configuration items across authentication, sandbox isolation, tool guardrails, secrets management, and more. Each item includes default value, recommended value, prohibited value, and risk analysis — designed for security operations and compliance audit.
 
 DeerFlow 安全配置基线检查清单，涵盖认证授权、沙箱隔离、工具护栏、密钥管理等 21 项配置项，每项含默认值、推荐值、禁止值及风险说明，适用于安全运营与研发合规审查。
 
-## 文件说明
+---
 
-| 文件 | 说明 |
-|------|------|
-| `DeerFlow 安全基线配置文档 V1.0.docx` | 安全配置基线完整文档（Word 格式） |
-| `DeerFlow安全配置基线.xlsx` | 安全配置基线检查清单（Excel 格式），14 列对应规则 ID、配置类别、推荐值、禁止值、基线要求等 |
+## What is DeerFlow? | DeerFlow 是什么？
 
-## 配置项概览
+DeerFlow is an open-source AI super-agent platform ([GitHub](https://github.com/bytedance/DeerFlow)) that orchestrates multiple LLM models and tools through a LangGraph-based agent runtime. Its architecture consists of:
 
-### 强制配置项（9 项）
+- **Gateway API** (FastAPI) — REST API + embedded agent runtime
+- **Frontend** (Next.js) — Web interface
+- **Nginx** — Unified reverse proxy
+- **Sandbox** — Docker/Kubernetes isolation for tool execution
 
-| 规则ID | 配置项名称 | 配置路径 | 推荐值 |
-|--------|-----------|---------|-------|
-| DF-SEC-AUTH-001 | JWT Secret | `.env` → `AUTH_JWT_SECRET` | 固定强密钥 (≥32字符) |
-| DF-SEC-SBX-001 | 沙箱模式选择 | `config.yaml` → `sandbox.use` | AioSandboxProvider |
-| DF-SEC-SBX-002 | Host Bash 权限 | `config.yaml` → `sandbox.allow_host_bash` | false |
-| DF-SEC-SBX-005 | Docker Socket 挂载 | `docker/docker-compose.yaml` | user:"1000:1000" + 缓解措施 |
-| DF-SEC-TOL-001 | Guardrails 启用 | `config.yaml` → `guardrails.enabled` | true + 黑名单/白名单 |
-| DF-SEC-GW-001 | API 文档暴露 | `.env` → `GATEWAY_ENABLE_DOCS` | false |
-| DF-SEC-KEY-001 | DATABASE_URL 密码强度 | `.env` → `DATABASE_URL` | ≥16字符强密码 |
-| DF-SEC-KEY-002 | 环境变量文件权限 | `.env` 文件权限 | chmod 600 |
-| DF-SEC-ENV-001 | 容器非 root 用户运行 | `docker/docker-compose.yaml` → `user` | 1000:1000 |
-| DF-SEC-CHN-001 | IM 渠道用户白名单 | `config.yaml` → `channels.*.allowed_users` | 具体用户 ID 列表 |
-| DF-SEC-SKL-002 | Skill Evolution | `config.yaml` → `skill_evolution.enabled` | false |
-| DF-SEC-AGT-001 | Agents API 暴露 | `config.yaml` → `agents_api.enabled` | false |
-| DF-SEC-UPL-001 | 文档自动转换 | `config.yaml` → `uploads.auto_convert_documents` | false |
+This baseline addresses the unique security challenges of AI agent systems: autonomous tool execution, prompt injection persistence, sandbox escape, and credential exposure.
 
-### 建议配置项（8 项）
-
-| 规则ID | 配置项名称 | 配置路径 | 推荐值 |
-|--------|-----------|---------|-------|
-| DF-SEC-SBX-003 | 沙箱容器挂载 | `config.yaml` → `sandbox.mounts` | read_only: true |
-| DF-SEC-SBX-004 | 沙箱环境变量注入 | `config.yaml` → `sandbox.environment` | 仅非敏感参数 |
-| DF-SEC-DB-001 | 数据库后端选择 | `config.yaml` → `database.backend` | postgres |
-| DF-SEC-KEY-003 | API Key 引用方式 | `config.yaml` → `models[].api_key` | $ENV_VAR 引用 |
-| DF-SEC-CHN-002 | 渠道 Token 存储 | `.env` | 环境变量引用 |
-| DF-SEC-AUD-001 | 日志级别 | `config.yaml` → `log_level` | info / warning |
-| DF-SEC-AUD-002 | 沙箱审计日志 | 内置 SandboxAuditMiddleware | 启用 + 不可修改存储 |
-| DF-SEC-SKL-001 | 子代理技能隔离 | `config.yaml` → `subagents.agents.*.skills` | 最小权限列举 |
-
-## 使用方式
-
-1. 下载 Excel 文件，按 14 列逐项检查当前部署配置
-2. 参照 Word 文档中每项的配置示例进行整改
-3. 填写"当前配置值"和"检查结果"列，形成合规审查记录
-
-## 优先级定义
-
-| 优先级 | 说明 |
-|--------|------|
-| 🔴 强制 | 必须配置，否则存在可直接利用的严重安全风险 |
-| 🟡 建议 | 建议配置，增强防御深度，降低被攻击概率 |
-| 🚫 禁止 | 严禁使用的配置值 |
+DeerFlow 是基于 LangGraph 的开源 AI 超级 Agent 平台，采用 Gateway + Frontend + Nginx + Sandbox 全栈架构。本基线针对 AI Agent 系统特有的安全挑战：自主工具执行、提示词注入持久化、沙箱逃逸、凭证泄露等。
 
 ---
 
-*基于 DeerFlow 2.0 (config_version: 9) 源码分析编制，建议定期随项目更新同步修订。*
+## Files | 文件说明
+
+| File | Description |
+|------|-------------|
+| `DeerFlow 安全基线配置文档 V1.0.docx` | Full security baseline document (Word format, 21 items with config examples, risk analysis, and default values) |
+| `DeerFlow安全配置基线.xlsx` | Security baseline checklist spreadsheet (Excel, 14 columns: rule ID, category, config path, recommended value, prohibited value, baseline requirement, etc.) |
+
+---
+
+## Configuration Overview | 配置项概览
+
+### Mandatory Items | 强制配置项（13 项）
+
+Items that **must** be configured — failure creates directly exploitable security risks.
+
+| Rule ID | Item | Config Path | Recommended Value |
+|---------|------|-------------|-------------------|
+| DF-SEC-AUTH-001 | JWT Secret | `.env` → `AUTH_JWT_SECRET` | Fixed strong key (≥32 chars) |
+| DF-SEC-SBX-001 | Sandbox Mode | `config.yaml` → `sandbox.use` | AioSandboxProvider |
+| DF-SEC-SBX-002 | Host Bash Permission | `config.yaml` → `sandbox.allow_host_bash` | `false` |
+| DF-SEC-SBX-005 | Docker Socket Mount | `docker/docker-compose.yaml` | `user:"1000:1000"` + mitigation |
+| DF-SEC-TOL-001 | Guardrails Enabled | `config.yaml` → `guardrails.enabled` | `true` + denylist/allowlist |
+| DF-SEC-GW-001 | API Docs Exposure | `.env` → `GATEWAY_ENABLE_DOCS` | `false` |
+| DF-SEC-KEY-001 | DATABASE_URL Password | `.env` → `DATABASE_URL` | ≥16-char strong password |
+| DF-SEC-KEY-002 | .env File Permissions | `.env` file permissions | `chmod 600` |
+| DF-SEC-ENV-001 | Non-root Container | `docker/docker-compose.yaml` → `user` | `1000:1000` |
+| DF-SEC-CHN-001 | IM Channel Whitelist | `config.yaml` → `channels.*.allowed_users` | Specific user ID list |
+| DF-SEC-SKL-002 | Skill Evolution | `config.yaml` → `skill_evolution.enabled` | `false` |
+| DF-SEC-AGT-001 | Agents API Exposure | `config.yaml` → `agents_api.enabled` | `false` |
+| DF-SEC-UPL-001 | Document Auto-Convert | `config.yaml` → `uploads.auto_convert_documents` | `false` |
+
+### Recommended Items | 建议配置项（8 项）
+
+Items that **should** be configured — enhances defense-in-depth and reduces attack probability.
+
+| Rule ID | Item | Config Path | Recommended Value |
+|---------|------|-------------|-------------------|
+| DF-SEC-SBX-003 | Sandbox Volume Mounts | `config.yaml` → `sandbox.mounts` | `read_only: true` |
+| DF-SEC-SBX-004 | Sandbox Env Injection | `config.yaml` → `sandbox.environment` | Only non-sensitive params |
+| DF-SEC-DB-001 | Database Backend | `config.yaml` → `database.backend` | `postgres` |
+| DF-SEC-KEY-003 | API Key Reference | `config.yaml` → `models[].api_key` | `$ENV_VAR` reference |
+| DF-SEC-CHN-002 | Channel Token Storage | `.env` | Environment variable reference |
+| DF-SEC-AUD-001 | Log Level | `config.yaml` → `log_level` | `info` / `warning` |
+| DF-SEC-AUD-002 | Sandbox Audit Middleware | Built-in `SandboxAuditMiddleware` | Enabled + immutable storage |
+| DF-SEC-SKL-001 | Sub-agent Skill Isolation | `config.yaml` → `subagents.agents.*.skills` | Minimum privilege |
+
+---
+
+## How to Use | 使用方式
+
+1. Download the Excel file and check each item against your current deployment
+2. Refer to the Word document for configuration examples and risk details
+3. Fill in the "Current Value" and "Audit Result" columns to create a compliance record
+
+---
+
+## Priority Definitions | 优先级定义
+
+| Priority | Description |
+|----------|-------------|
+| 🔴 Mandatory / 强制 | Must configure — directly exploitable risk if omitted |
+| 🟡 Recommended / 建议 | Should configure — enhances defense-in-depth |
+| 🚫 Prohibited / 禁止 | Value must never be used in production |
+
+---
+
+## Key Security Highlights | 关键安全要点
+
+### Sandbox Isolation | 沙箱隔离
+
+DeerFlow defaults to `LocalSandboxProvider` (no isolation). Production deployments **must** switch to `AioSandboxProvider` (Docker) or Kubernetes mode to prevent agents from executing commands directly on the host.
+
+### Tool Guardrails | 工具护栏
+
+The built-in `SandboxAuditMiddleware` provides **3-tier active defense** — not passive logging:
+1. **Block**: Stops high-risk commands (`rm -rf`, `curl|bash`, fork bombs, etc.)
+2. **Warn**: Flags medium-risk commands (`sudo`, `chmod 777`, `pip install`)
+3. **Audit**: Structured JSON logging of all bash calls
+
+Guardrails (`guardrails.enabled`) adds tool-level authorization — deny or allow specific tools before execution.
+
+### Credential Management | 凭证管理
+
+All secrets should use `$ENV_VAR` references in `config.yaml`, with actual values stored in `.env` (file permissions `chmod 600`). JWT Secret must be a fixed strong key — the auto-generated ephemeral key invalidates all sessions on restart.
+
+---
+
+## Topics | 相关主题
+
+`deerflow security` · `deerflow configuration baseline` · `AI agent security` · `LLM agent hardening` · `sandbox isolation` · `tool guardrails` · `docker security baseline` · `container security` · `prompt injection defense` · `credentials management` · `security compliance checklist` · `DeerFlow 安全配置` · `AI Agent 安全加固` · `沙箱隔离` · `工具护栏` · `Docker 安全基线` · `提示词注入防御` · `密钥管理`
+
+---
+
+*Based on DeerFlow 2.0 (config_version: 9) source code analysis. Recommend periodic review as the project updates.*
